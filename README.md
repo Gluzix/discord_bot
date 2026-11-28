@@ -2,7 +2,7 @@
 
 A Discord music bot in C++ that streams YouTube audio into a voice channel. Paste a link, a playlist, or just a song title, and it plays.
 
-Built on [D++ (DPP)](https://dpp.dev) for Discord, FFmpeg for decoding, the ytres library for resolving YouTube inside the bot's own process, [yt-dlp](https://github.com/yt-dlp/yt-dlp) for what ytres cannot resolve, and Qt Core for the small amount of plumbing. Windows only for now.
+Built on [D++ (DPP)](https://dpp.dev) for Discord, FFmpeg for decoding, the [ytres](https://github.com/Gluzix/yt-dlp-resolver) library for resolving YouTube inside the bot's own process, [yt-dlp](https://github.com/yt-dlp/yt-dlp) for what ytres cannot resolve, and Qt Core for the small amount of plumbing. Windows only for now.
 
 ## Commands
 
@@ -50,7 +50,7 @@ slash command ──► Commands/*Command ──► PlaybackController
 
 - `Commands/` holds one small class per slash command. `CommandHandler` wires them up, registers them with Discord, and starts the leave timer. `QueueText` writes the `/queue` answer, with as many waiting songs as fit in one message.
 - `ButtonRouter` takes a click on a "Playing:" button to the command behind it, and `PlaybackButtons` builds that row and reads its ids. Those commands reply through `Interactions`, which puts a click's answer on the clicked message itself and shows a refusal to the clicker alone. `NowPlayingLine` writes the first line of a `/nowplaying` reply, and a click there writes it anew. `PlayingPanel` takes the buttons off a "Playing:" message once its song is over.
-- `PlaybackController` owns the queue and the worker thread, which hands songs to `SongPlayer` one after another; `ResolverWorker` runs yt-dlp ahead of time on its own thread so the next song starts without a pause.
+- `PlaybackController` owns the queue and the worker thread, which hands songs to `SongPlayer` one after another; `ResolverWorker` resolves songs ahead of time on its own thread so the next song starts without a pause.
 - `SongPlayer` commands one song. `DecoderWorker` resolves, announces and decodes it on one thread, `SenderWorker` paces the packets into the voice client on another, and `PcmBuffer` sits between them: the bounded PCM queue plus the seek handshake.
 - `PcmResampler` turns a media URL into 48 kHz 16-bit stereo PCM using FFmpeg, in packets of exactly the size DPP wants. It knows nothing about threads or Discord.
 - `ChunkedSource` fetches the stream for FFmpeg in bounded ranges: googlevideo serves those at full speed but throttles an open-ended read to about twice the audio bitrate.
@@ -65,7 +65,7 @@ slash command ──► Commands/*Command ──► PlaybackController
 - FFmpeg via [vcpkg](https://vcpkg.io): `vcpkg install ffmpeg:x64-windows`.
 - curl and nlohmann-json for ytres, from the same vcpkg: `vcpkg install "curl[core,ssl]:x64-windows" nlohmann-json:x64-windows`.
 - [DPP 10.1.6](https://github.com/brainboxdotcc/DPP/releases) prebuilt package for Windows, unpacked **next to** this repository as `libdpp-10.1.6-win64-debug-vs2022` (the CMake file points there).
-- The ytres library checked out **next to** this repository as `yt-dlp-resolver`; it is built with the bot.
+- The [ytres](https://github.com/Gluzix/yt-dlp-resolver) library checked out **next to** this repository as `yt-dlp-resolver`; it is built with the bot.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases), the second resolver, on your `PATH` (or point `YT_DLP_PATH` at the binary), kept up to date. An outdated yt-dlp is the usual reason for a sudden "Couldn't get the audio" on every song.
 
 ## Building
