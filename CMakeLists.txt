@@ -52,6 +52,7 @@ add_executable(discord_bot
   Runner/WindowsProcessRunner.h Runner/WindowsProcessRunner.cpp
   Resolver/IMediaResolver.h
   Resolver/YtDlpResolver.h Resolver/YtDlpResolver.cpp
+  Resolver/FallbackResolver.h Resolver/FallbackResolver.cpp
   Playback/PlaybackController.h Playback/PlaybackController.cpp
   VoiceConnector.h VoiceConnector.cpp
   VoiceRejoiner.h VoiceRejoiner.cpp
