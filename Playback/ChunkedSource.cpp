@@ -16,8 +16,9 @@ extern "C" {
 #include <libavutil/error.h>
 }
 
-ChunkedSource::ChunkedSource(std::string url_)
+ChunkedSource::ChunkedSource(std::string url_, FreshUrl freshUrl_)
     : url(std::move(url_))
+    , freshUrl(std::move(freshUrl_))
 {
     av_dict_set(&httpOptions, "headers",
                 "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36\r\n",
@@ -58,6 +59,10 @@ bool ChunkedSource::fetchChunkAt(int64_t offset)
             char errbuf[256];
             av_strerror(errorCode, errbuf, sizeof(errbuf));
             qDebug() << "Chunk fetch at" << offset << "failed:" << errbuf;
+            if (errorCode == AVERROR_HTTP_FORBIDDEN && takeFreshUrl(offset)) {
+                attempt = -1; // the fetch starts over, with all its attempts
+                continue;
+            }
             return false;
         }
         if (fileSize < 0) {
@@ -65,6 +70,16 @@ bool ChunkedSource::fetchChunkAt(int64_t offset)
             if (reported > 0) {
                 fileSize = reported;
             }
+        }
+        if (urlUnproven) {
+            const int64_t reported = avio_size(http);
+            if (reported != fileSize) {
+                qDebug() << "The fresh url is another file (" << reported << "bytes, not" << fileSize
+                         << ") - the stream is lost";
+                avio_closep(&http);
+                return false;
+            }
+            urlUnproven = false;
         }
         const int64_t expectedEnd = fileSize >= 0 ? std::min(end, fileSize) : end;
 
@@ -93,6 +108,23 @@ bool ChunkedSource::fetchChunkAt(int64_t offset)
         std::this_thread::sleep_for(std::chrono::milliseconds(200 * (attempt + 1)));
     }
     return false;
+}
+
+bool ChunkedSource::takeFreshUrl(int64_t offset)
+{
+    if (!freshUrl || refreshed || fileSize < 0) {
+        return false;
+    }
+    refreshed = true;
+    std::string fresh = freshUrl();
+    if (fresh.empty()) {
+        qDebug() << "No fresh url - the stream is lost";
+        return false;
+    }
+    url = std::move(fresh);
+    urlUnproven = true;
+    qDebug() << "Refused at byte" << offset << "- reading on with a fresh url";
+    return true;
 }
 
 int ChunkedSource::read(uint8_t *buf, int size)

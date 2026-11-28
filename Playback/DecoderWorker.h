@@ -32,6 +32,11 @@ struct ResolvedMedia;
 //   otherwise the last minute of every song couldn't be rewound.
 // - songFailed is written by fail() on the thread and read by failed() after
 //   join(): the join is the synchronisation point, so no lock is needed.
+// - freshUrl() runs on the decoder thread from inside a read of the stream,
+//   holds no lock, resolves by the song's page (a search could find another
+//   video the second time) and gives up after REFRESH_WITHIN, which the
+//   audio in hand covers.
+// - decode() announces no lost stream for a song that is no longer running.
 // =======================================================
 class DecoderWorker
 {
@@ -55,6 +60,7 @@ private:
     void notifyUser(dpp::message msg, std::function<void(const dpp::confirmation_callback_t &)> onAnswer);
     void fail(const char *msg);
     ResolvedMedia mediaToPlay();
+    std::string freshUrl();
     void decode();
 
     PcmResampler resampler;

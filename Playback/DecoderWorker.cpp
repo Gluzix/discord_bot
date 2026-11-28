@@ -8,12 +8,14 @@
 
 #include <QDebug>
 
+#include <chrono>
 #include <ctime>
 
 #include <dpp/dpp.h>
 
 // googlevideo urls are ip-bound and expire after a few hours.
 constexpr int64_t FRESH_FOR_SECONDS = 3600;
+constexpr std::chrono::seconds REFRESH_WITHIN(10);
 
 DecoderWorker::DecoderWorker(PcmBuffer &buffer_, Song &song_, IMediaResolver &resolver_,
                              std::function<void(std::string)> onLabelResolved_)
@@ -68,7 +70,7 @@ void DecoderWorker::run()
         onLabelResolved(labels::render(media.title, media.webpageUrl, song.target));
     }
 
-    switch (resampler.open(media.directUrl)) {
+    switch (resampler.open(media.directUrl, [this] { return freshUrl(); })) {
         case PcmResampler::Result::OpenFailed: fail(messages::errorOpenStream); return;
         case PcmResampler::Result::ReadFailed: fail(messages::errorReadStream); return;
         case PcmResampler::Result::NoAudio: fail(messages::errorNoAudio); return;
@@ -147,6 +149,21 @@ ResolvedMedia DecoderWorker::mediaToPlay()
     return media;
 }
 
+std::string DecoderWorker::freshUrl()
+{
+    const std::string again = song.webpageUrl.empty() ? song.target : song.webpageUrl;
+    const auto giveUpAt = std::chrono::steady_clock::now() + REFRESH_WITHIN;
+    ResolvedMedia media = resolver.resolveMedia(again, [this, giveUpAt] {
+        return !buffer.running() || std::chrono::steady_clock::now() >= giveUpAt;
+    });
+    if (media.directUrl.empty()) {
+        return {};
+    }
+    song.directUrl = media.directUrl;
+    song.resolvedAtSeconds = static_cast<int64_t>(time(nullptr));
+    return media.directUrl;
+}
+
 void DecoderWorker::decode()
 {
     auto sink = [this](std::vector<uint8_t> pkt) {
@@ -169,7 +186,7 @@ void DecoderWorker::decode()
 
     for (;;) {
         const PcmResampler::RunEnd runEnd = resampler.run(sink, [this] { return buffer.running(); }, onSeeked);
-        if (runEnd == PcmResampler::RunEnd::ReadError && !streamLostAnnounced) {
+        if (runEnd == PcmResampler::RunEnd::ReadError && buffer.running() && !streamLostAnnounced) {
             streamLostAnnounced = true;
             qDebug() << "The audio stream died mid-song - telling the channel";
             // Never an edit: the "Playing:" reply stays as history.

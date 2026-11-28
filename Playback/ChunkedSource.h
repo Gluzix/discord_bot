@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -15,11 +16,18 @@ struct AVDictionary;
 // - FFmpeg's own reconnect option is not used: it treats the end of a bounded
 //   range as a premature end (it knows the whole file's size) and burns
 //   seconds retrying, so a short chunk is retried in fetchChunkAt() instead.
+// - A range refused with 403 is fetched again with a fresh url, once a song
+//   and only on a stream that has given data (takeFreshUrl()), and the fresh
+//   url is read only once it reports the old one's total size, because the
+//   demuxer must get the same file's bytes (fetchChunkAt()).
 // =======================================================
 class ChunkedSource
 {
 public:
-    explicit ChunkedSource(std::string url_);
+    // Returns a fresh url for the same media; empty when there is none.
+    using FreshUrl = std::function<std::string()>;
+
+    explicit ChunkedSource(std::string url_, FreshUrl freshUrl_ = {});
     ~ChunkedSource();
 
     ChunkedSource(const ChunkedSource &) = delete;
@@ -30,6 +38,8 @@ public:
 
 private:
     bool fetchChunkAt(int64_t offset);
+    // True when url was replaced and the refused fetch is worth repeating.
+    bool takeFreshUrl(int64_t offset);
     int read(uint8_t *buf, int size);
     int64_t seek(int64_t offset, int whence);
 
@@ -42,4 +52,8 @@ private:
     int64_t position{0};        // next byte the demuxer will read
     int64_t chunkStart{0};
     std::vector<uint8_t> chunk; // bytes [chunkStart, chunkStart + chunk.size())
+
+    FreshUrl freshUrl;
+    bool refreshed{false};   // once a song
+    bool urlUnproven{false}; // fresh, and not yet seen to be the same file
 };
