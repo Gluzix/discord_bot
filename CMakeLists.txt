@@ -23,6 +23,20 @@ target_include_directories(dpp INTERFACE
     "${CMAKE_SOURCE_DIR}/../libdpp-10.1.6-win64-debug-vs2022/include/dpp-10.1"
 )
 
+# ytres resolves YouTube in this process. It is built from its checkout
+# next to this repository, as dpp is taken from its package there.
+function(add_ytres)
+    # No Qt code in there, and its tests are not this build's.
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTOUIC OFF)
+    set(CMAKE_AUTORCC OFF)
+    set(YTRES_TESTS OFF)
+    # It asks for /W4 itself; beside CMake's /W3, cl warns on every file.
+    string(REPLACE "/W3" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    add_subdirectory("${CMAKE_SOURCE_DIR}/../yt-dlp-resolver" ytres EXCLUDE_FROM_ALL)
+endfunction()
+add_ytres()
+
 add_executable(discord_bot
   main.cpp
   # token.json
@@ -52,6 +66,8 @@ add_executable(discord_bot
   Runner/WindowsProcessRunner.h Runner/WindowsProcessRunner.cpp
   Resolver/IMediaResolver.h
   Resolver/YtDlpResolver.h Resolver/YtDlpResolver.cpp
+  Resolver/FallbackResolver.h Resolver/FallbackResolver.cpp
+  Resolver/YtresResolver.h Resolver/YtresResolver.cpp
   Playback/PlaybackController.h Playback/PlaybackController.cpp
   VoiceConnector.h VoiceConnector.cpp
   VoiceRejoiner.h VoiceRejoiner.cpp
@@ -100,7 +116,7 @@ target_include_directories(discord_bot PRIVATE
     "C:/vcpkg/installed/x64-windows/include"
 )
 
-target_link_libraries(discord_bot Qt${QT_VERSION_MAJOR}::Core dpp winmm)
+target_link_libraries(discord_bot Qt${QT_VERSION_MAJOR}::Core dpp ytres winmm)
 
 # A function that can fall off its end without returning is a bug, not a warning.
 target_compile_options(discord_bot PRIVATE /we4715)
