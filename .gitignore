@@ -4,3 +4,7 @@ CMakeLists.txt.user
 token.json
 # Log files
 logs/
+# The black-box tests' Python
+.venv/
+.pytest_cache/
+__pycache__/

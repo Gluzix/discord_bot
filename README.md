@@ -105,6 +105,14 @@ Pull requests are reviewed automatically by a Claude workflow in `.github/workfl
 
 The tests in `tests/` cover the PCM protocol the decoder and sender share, the failure streak, the voice drain watchdog, the empty-room clock, the time text, the playback buttons, the interaction replies, the `/nowplaying` line, the `/queue` text, the Windows command line quoting, the log files, the yt-dlp resolver, the ytres resolver, the hand-over from one resolver to the other and the queue edits behind `/shuffle` and `/remove`. They build with the bot; run them with `ctest --test-dir <build dir> --output-on-failure`, or `ninja test` in the build directory.
 
+The black-box tests in `tests/blackbox/` drive the stream reader (`ChunkedSource` and `PcmResampler`) from outside, through `stream_probe`, a small tool the build puts beside the tests. They generate their own audio, serve it from a local server on 127.0.0.1 that refuses, fails or cuts ranges short on request, and compare the PCM that comes out with the samples that went in, byte for byte; nothing leaves the machine. `ctest` does not run them. They want Python 3.9 or later and pytest, in a virtual environment of their own (`.venv/`, git-ignored):
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r tests/blackbox/requirements.txt
+.venv\Scripts\python -m pytest tests/blackbox --probe=<build dir>\tests\stream_probe.exe
+```
+
 The codebase carries a few hard-won rules that are easy to break by accident:
 
 - Audio packets handed to DPP must be exactly `dpp::send_audio_raw_max_length` bytes; DPP silently drops the tail of anything larger.
