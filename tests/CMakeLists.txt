@@ -49,3 +49,16 @@ set_tests_properties(YtDlpResolverTest PROPERTIES ENVIRONMENT_MODIFICATION "${QT
 set_tests_properties(YtresResolverTest PROPERTIES ENVIRONMENT_MODIFICATION "${QT_PATH}")
 set_tests_properties(QueueEditTest PROPERTIES ENVIRONMENT_MODIFICATION "${DPP_PATH}")
 set_tests_properties(LogTest PROPERTIES ENVIRONMENT_MODIFICATION "${DPP_PATH};${QT_PATH}")
+
+# What tests/blackbox drives: the stream reader behind a command line.
+add_executable(stream_probe QuietFailures.cpp blackbox/stream_probe.cpp
+    ../Playback/PcmResampler.cpp ../Playback/ChunkedSource.cpp)
+target_include_directories(stream_probe PRIVATE "${CMAKE_SOURCE_DIR}/Playback"
+    ${FFMPEG_INCLUDE_DIRS} "C:/vcpkg/installed/x64-windows/include")
+target_compile_options(stream_probe PRIVATE /utf-8 /we4715)
+target_link_libraries(stream_probe PRIVATE Qt${QT_VERSION_MAJOR}::Core
+    FFmpeg::avcodec FFmpeg::avformat FFmpeg::avutil swresample)
+# Beside it, so that the suite can start it with no Qt on PATH.
+add_custom_command(TARGET stream_probe POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:Qt${QT_VERSION_MAJOR}::Core>" "$<TARGET_FILE_DIR:stream_probe>")
