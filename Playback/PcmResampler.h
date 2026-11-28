@@ -36,6 +36,7 @@ public:
     // Reports the ticket of the seek that was just applied, so the caller can
     // tell its latest request from an older one.
     using SeekDone = std::function<void(uint64_t ticket, bool ok)>;
+    using FreshUrl = std::function<std::string()>;
 
     explicit PcmResampler(size_t packetBytes_);
     ~PcmResampler();
@@ -45,7 +46,9 @@ public:
 
     // Opens the stream and sets up the decoder and resampler; nothing is
     // read until run(). Everything allocated here is freed by the destructor.
-    Result open(const std::string &directUrl);
+    // freshUrl is asked, from inside a read, when the server refuses a stream
+    // it had been serving.
+    Result open(const std::string &directUrl, FreshUrl freshUrl = {});
 
     // Runs until the stream ends or keepGoing() turns false, and says which.
     // Restartable: after it returned at end of stream, a new run() honours a

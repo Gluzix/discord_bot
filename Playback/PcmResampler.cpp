@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 extern "C" {
 #include <libavutil/error.h>
@@ -45,9 +46,9 @@ PcmResampler::~PcmResampler()
     }
 }
 
-PcmResampler::Result PcmResampler::open(const std::string &directUrl)
+PcmResampler::Result PcmResampler::open(const std::string &directUrl, FreshUrl freshUrl)
 {
-    source = std::make_unique<ChunkedSource>(directUrl);
+    source = std::make_unique<ChunkedSource>(directUrl, std::move(freshUrl));
 
     const int IO_BUFFER_BYTES = 64 * 1024;
     avio = avio_alloc_context(static_cast<uint8_t *>(av_malloc(IO_BUFFER_BYTES)), IO_BUFFER_BYTES, 0,

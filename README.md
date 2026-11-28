@@ -34,6 +34,7 @@ A few behaviours worth knowing:
 - **It leaves when unused.** After five minutes with nothing playing and an empty queue, or five minutes alone in its voice channel whatever it is doing, the bot leaves the channel. `BOT_STAY_WHEN_ALONE=1` in its environment keeps it in an empty channel; the idle timeout still applies.
 - **Long sessions are fine.** Queued songs are resolved a few ahead of time so transitions are gapless, and a looping song re-resolves itself before its stream URL expires.
 - **A network outage doesn't eat the queue.** One failed song is dropped with a message, but when the next one fails too, the bot keeps that one, says so once, and retries it every 30 seconds, up to 5 times, before moving on. `/skip` moves past a held song at once.
+- **A refused stream is read on.** When YouTube refuses a part of a song that is already playing, the bot gets a fresh stream url and carries on from the same byte, so nothing is heard. If that fails, it says so and moves on.
 - **A dropped voice connection comes back.** If it dies mid-song, the bot leaves and rejoins its channel on its own (up to 5 tries, at least 30 seconds apart) and starts that song again. The connection is also checked before every song, so one that died while idle is rebuilt first.
 - **yt-dlp is the second resolver.** ytres resolves songs inside the bot's process, and what it cannot resolve, a mix for one, goes to yt-dlp. `BOT_YT_DLP_ONLY=1` in its environment makes the bot resolve with yt-dlp alone.
 - **Ctrl+C is graceful.** The bot shuts down its threads and disconnects cleanly.
