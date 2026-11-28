@@ -23,6 +23,8 @@
 #include "Interactions.h"
 #include "WindowsProcessRunner.h"
 #include "YtDlpResolver.h"
+#include "FallbackResolver.h"
+#include "YtresResolver.h"
 #include <QDebug>
 #include <QString>
 
@@ -41,7 +43,13 @@ void CommandHandler::setBot(std::shared_ptr<dpp::cluster> bot_)
 
 void CommandHandler::prepare()
 {
-    resolver = std::make_shared<YtDlpResolver>(std::make_shared<WindowsProcessRunner>(), YtDlpResolver::programFromEnvironment());
+    auto ytDlp = std::make_shared<YtDlpResolver>(std::make_shared<WindowsProcessRunner>(), YtDlpResolver::programFromEnvironment());
+    if (qEnvironmentVariable("BOT_YT_DLP_ONLY") == QLatin1String("1")) {
+        qDebug() << "BOT_YT_DLP_ONLY=1 - yt-dlp alone resolves the songs";
+        resolver = ytDlp;
+    } else {
+        resolver = std::make_shared<FallbackResolver>(std::make_shared<YtresResolver>(), ytDlp);
+    }
     playback = std::make_shared<PlaybackController>(resolver);
     if (bot) {
         rejoiner = std::make_shared<VoiceRejoiner>(*bot);
