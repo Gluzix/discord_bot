@@ -13,9 +13,11 @@ files the server was given, and rule says how to answer a request for it:
     refuse-in-A-B        403 for a range that starts in [A, B)
     end-early-A-N        a range that starts at A ends halfway, its first N times
     fail-in-A-B          500 for a range that starts in [A, B)
+    no-size              serve with Content-Range: bytes A-B, no total, and no Content-Length
 
 A served range is a 206 with Content-Range and Content-Length, as YouTube's
-media hosts answer the reader's bounded requests.
+media hosts answer the reader's bounded requests; under no-size, its body
+ends where the connection closes.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ _RULES = {
     'refuse-in': re.compile(r'refuse-in-(\d+)-(\d+)'),
     'end-early': re.compile(r'end-early-(\d+)-(\d+)'),
     'fail-in': re.compile(r'fail-in-(\d+)-(\d+)'),
+    'no-size': re.compile(r'no-size'),
 }
 
 
@@ -169,9 +172,14 @@ class Server:
         handler.send_response(status)
         handler.send_header('Content-Type', 'audio/wav')
         handler.send_header('Accept-Ranges', 'bytes')
-        if header:
-            handler.send_header('Content-Range', f'bytes {start}-{end}/{total}')
-        handler.send_header('Content-Length', str(len(body)))
+        if rule == 'no-size':
+            # FFmpeg refuses an answer at an offset with no Content-Range before
+            # the reader's check, so the range is named and only the total left out.
+            handler.send_header('Content-Range', f'bytes {start}-{end}')
+        else:
+            if header:
+                handler.send_header('Content-Range', f'bytes {start}-{end}/{total}')
+            handler.send_header('Content-Length', str(len(body)))
         handler.send_header('Connection', 'close')
         handler.end_headers()
         if ends_early:

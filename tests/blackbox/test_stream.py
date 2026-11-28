@@ -1,4 +1,4 @@
-"""The stream reader, from outside: the fifteen cases of docs/blackbox-tests-plan.md.
+"""The stream reader, from outside: the sixteen cases of docs/blackbox-tests-plan.md.
 
 Each case runs stream_probe on a url of the local server (server.py), with
 or without a fresh url on offer, compares the PCM it wrote with the samples
@@ -189,6 +189,17 @@ def test_case_12_once_a_song(server: Server, audio: probe.Audio, run: Run) -> No
     assert (result.asked, result.fresh_asked) == (1, 1), 'the fresh url was not asked for once'
     assert [(request.start, request.status) for request in server.requests(fresh)] == [
         (SECOND_RANGE, 206), (THIRD_RANGE, 403)]
+
+
+def test_case_16_the_fresh_url_names_no_size(server: Server, audio: probe.Audio, run: Run) -> None:
+    # The same file, but an answer without a size cannot show that it is.
+    url, fresh = server.url('refuse-after-1'), server.url('no-size')
+    result = run(url, fresh=fresh)
+    assert (result.open, result.run) == ('Ok', 'ReadError')
+    assert_pcm(result.pcm, audio.samples[:FIRST_RANGE_SAMPLES], 'the samples of the first range')
+    assert (result.asked, result.fresh_asked) == (1, 1), 'the fresh url was not asked for once'
+    assert result.logged('The fresh url is another file'), result.logs
+    assert [(request.start, request.status) for request in server.requests(fresh)] == [(SECOND_RANGE, 206)]
 
 
 # --- What the reader did before, pinned now ----------------------------------
