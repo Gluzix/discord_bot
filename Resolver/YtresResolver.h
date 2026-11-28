@@ -15,6 +15,9 @@
 //   hands such a question to yt-dlp.
 // - The library resolves neither a live stream nor a scheduled one, so a
 //   search plays its first result that is neither (firstVideoId()).
+// - resolveMedia() and listPlaylist() take no lock, though the resolver
+//   thread, the decoder and /playlist call them at once: the library lets
+//   one ytres::Resolver be called from several threads (ytres.h).
 // =======================================================
 class YtresResolver : public IMediaResolver
 {
